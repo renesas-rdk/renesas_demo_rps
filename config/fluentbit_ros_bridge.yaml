@@ -1,0 +1,31 @@
+# fluentbit_ros_bridge - telemetry contract for rzv_demo_rps
+#
+# Tracks the RPS hand-detection stage from rzv_object_detection.
+#
+# Source topic: /object_detection/inference_timing
+# Type:         diagnostic_msgs/msg/DiagnosticStatus
+# Layout from rzv_model::UtilsROS::encode_inference_timing_diagnostic:
+#   values[0].key = "Preprocess Time (ms)",  value = stringified float
+#   values[1].key = "Inference Time (ms)",   value = stringified float
+#   values[2].key = "Postprocess Time (ms)", value = stringified float
+#
+# DiagnosticStatus stores numeric telemetry as strings, but the bridge's
+# `mean` mode parses numeric strings via std::stod, so these timings are
+# averaged over each window.
+
+sinks:
+  - name: rps_hand_detection
+    path: /var/log/r365/rps_hand_detection.jsonl
+    rotate_mb: 10
+    topics:
+      - topic: /object_detection/inference_timing
+        type: diagnostic_msgs/msg/DiagnosticStatus
+        qos: { reliability: best_effort, depth: 10 }
+        rate_limit: { mode: mean, hz: 0.1 }
+        fields:
+          preprocess_time_per_frame:  values[0].value
+          inference_time_per_frame:   values[1].value
+          postprocess_time_per_frame: values[2].value
+        constants:
+          source: rzv_demo_rps
+          stage:  rps_hand_detection

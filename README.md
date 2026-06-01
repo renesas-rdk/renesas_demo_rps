@@ -39,6 +39,7 @@ Subscribes to string-based RPS pose topics, processes them through the game logi
 |---------------|-------------|
 | `arm_hand_control` | Receive goal to control the dexterous hand for interacting with player. |
 | `foxglove_keypoint_publisher` | Publishes bounding boxif for visualization in Foxglove Studio. |
+| `ros_gst_image_bridge` | Encodes the camera feed with overlays for R365 WHIP streaming and compressed video publishing. |
 | `rzv_demo_rps` | Main demo package integrating DexHand functionalities on RZ/V platform. |
 
 ## Model Zoo
@@ -152,11 +153,11 @@ ros2 launch rzv_demo_rps demo_inspire_rh56_hand_rps.launch.py use_mock_hardware:
 To launch the low-latency always-win Inspire RH56 demo:
 
 ```bash
-# With YOLOv8 (default)
+# With YOLOX (default)
 ros2 launch rzv_demo_rps demo_inspire_rh56_hand_rps_always_win.launch.py use_mock_hardware:=false video_device:=/dev/video0 serial_port:=/dev/ttyUSB0
 
-# With YOLOX
-ros2 launch rzv_demo_rps demo_inspire_rh56_hand_rps_always_win.launch.py use_mock_hardware:=false video_device:=/dev/video0 serial_port:=/dev/ttyUSB0 detector:=yolox
+# With YOLOv8
+ros2 launch rzv_demo_rps demo_inspire_rh56_hand_rps_always_win.launch.py use_mock_hardware:=false video_device:=/dev/video0 serial_port:=/dev/ttyUSB0 detector:=yolov8
 ```
 
 To launch the physical Inspire RH56E2 hand control demo:
@@ -168,12 +169,24 @@ ros2 launch rzv_demo_rps demo_inspire_rh56e2_hand_rps.launch.py use_mock_hardwar
 To launch the low-latency always-win Inspire RH56E2 demo:
 
 ```bash
-# With YOLOv8 (default)
+# With YOLOX (default)
 ros2 launch rzv_demo_rps demo_inspire_rh56e2_hand_rps_always_win.launch.py use_mock_hardware:=false video_device:=/dev/video0 serial_port:=/dev/ttyUSB0
 
-# With YOLOX
-ros2 launch rzv_demo_rps demo_inspire_rh56e2_hand_rps_always_win.launch.py use_mock_hardware:=false video_device:=/dev/video0 serial_port:=/dev/ttyUSB0 detector:=yolox
+# With YOLOv8
+ros2 launch rzv_demo_rps demo_inspire_rh56e2_hand_rps_always_win.launch.py use_mock_hardware:=false video_device:=/dev/video0 serial_port:=/dev/ttyUSB0 detector:=yolov8
 ```
+
+To launch the low-latency always-win Inspire RH56E2 demo with R365 streaming:
+
+```bash
+# With YOLOX (default)
+ros2 launch rzv_demo_rps demo_inspire_rh56e2_hand_rps_always_win_r365.launch.py use_mock_hardware:=false video_device:=/dev/video0 serial_port:=/dev/ttyUSB0
+
+# With YOLOv8
+ros2 launch rzv_demo_rps demo_inspire_rh56e2_hand_rps_always_win_r365.launch.py use_mock_hardware:=false video_device:=/dev/video0 serial_port:=/dev/ttyUSB0 detector:=yolov8
+```
+
+Set `enable_whip:=false` to disable the WHIP uplink while still publishing `/hand_camera/compressed_video`.
 
 To launch the physical RuiYan RH2 hand control demo:
 
@@ -184,11 +197,11 @@ ros2 launch rzv_demo_rps demo_ruiyan_rh2_hand_rps.launch.py use_mock_hardware:=f
 To launch the low-latency always-win RuiYan RH2 demo:
 
 ```bash
-# With YOLOv8 (default)
+# With YOLOX (default)
 ros2 launch rzv_demo_rps demo_ruiyan_rh2_hand_rps_always_win.launch.py use_mock_hardware:=false video_device:=/dev/video0 can_interface:=can2
 
-# With YOLOX
-ros2 launch rzv_demo_rps demo_ruiyan_rh2_hand_rps_always_win.launch.py use_mock_hardware:=false video_device:=/dev/video0 can_interface:=can2 detector:=yolox
+# With YOLOv8
+ros2 launch rzv_demo_rps demo_ruiyan_rh2_hand_rps_always_win.launch.py use_mock_hardware:=false video_device:=/dev/video0 can_interface:=can2 detector:=yolov8
 ```
 
 ### Launch Arguments
@@ -196,9 +209,29 @@ ros2 launch rzv_demo_rps demo_ruiyan_rh2_hand_rps_always_win.launch.py use_mock_
 - `serial_port`: Serial port for the physical Inspire RH56 DexHand (default: `/dev/ttyUSB0`)
 - `can_interface`: CAN interface for the physical RuiYan RH2 DexHand (default: `can2`)
 - `hand_speed`: Target motor speed for all joints, 0-1000 (default: `1000`)
-- `hand_side`: Which hand to control: `left` or `right` (default: `left`)
+- `hand_side`: Which hand to control: `left` or `right` (default: `left`; R365 Inspire RH56E2 launch default: `right`)
 - `use_mock_hardware`: Set to `true` for simulation/testing without physical hardware
 - `detector`: AI detector to use in always-win launch files: `yolox` (default) or `yolov8`
+- `camera_image_qos_reliability`: Camera publisher reliability for R365 launch files (default: `best_effort`)
+- `channel_id`: WHIP channel suffix used when an endpoint is generated from `streaming.env` (default: `1`)
+- `whip_endpoint`: Explicit WHIP endpoint override for R365 streaming (default: generated from `DEVICE_UUID`, `WHIP_PROXY_PORT`, and `channel_id`)
+- `enable_whip`: Enable or disable the R365 WHIP uplink (default: `true`)
+- `compressed_video_topic`: Topic for the encoded H.264 stream published as `sensor_msgs/msg/CompressedImage` (default: `/hand_camera/compressed_video`)
+- `target_bitrate`: H.264 encoder target bitrate in bits per second (default: `1500000`)
+- `framerate`: Target camera capture framerate for R365 launch files (default: `30/1`)
+- `max_input_framerate`: Optional input framerate limiter before encoding; `0.0` disables limiting (default: `0.0`)
+
+## R365 Hand Detection Statistics
+
+The R365 launch file remaps detector inference timing to `/object_detection/inference_timing`. The Fluent Bit ROS bridge configuration is installed at:
+
+```bash
+install/rzv_demo_rps/share/rzv_demo_rps/config/fluentbit_ros_bridge.yaml
+```
+
+It publishes the first three timing values from `/object_detection/inference_timing` to `/var/log/r365/rps_hand_detection.jsonl` with `source=rzv_demo_rps` and `stage=rps_hand_detection`.
+
+When `whip_endpoint` is empty, the launch file reads `/etc/r365-streaming/streaming.env` and generates a local proxy endpoint from `DEVICE_UUID`, `WHIP_PROXY_PORT`, and `channel_id`. Start `r365-whip-stunnel.service` before launching when using the generated endpoint.
 
 ## Launch Files
  
@@ -287,6 +320,12 @@ The AI detector is selectable at launch time via the `detector` argument:
 - `detector:=yolov8` — uses `yolov8_object_detection` with `yolov8_rps` model
 
 The controller publishes `ALWAYS_WIN` status on `/game_status`, and `config/foxglove/demo_rps_always_win.json` provides a separate Foxglove layout for inspecting detection, inference timing, game status, hand commands, and hand visualization across the supported hands. The original `demo_rps.json` layout is unchanged.
+
+### demo_inspire_rh56e2_hand_rps_always_win_r365.launch.py
+
+This launch file extends `demo_inspire_rh56e2_hand_rps_always_win.launch.py` with R365 video streaming. It keeps the same always-win control path, publishes compressed H.264 video on `/hand_camera/compressed_video`, and can send the overlaid camera stream to a local R365 WHIP endpoint.
+
+The launch file also remaps detector inference timing to `/object_detection/inference_timing` so Fluent Bit can publish hand detection statistics.
  
 ### demo_ruiyan_rh2_hand_rps.launch.py
  
@@ -343,6 +382,8 @@ For the best visualization experience, a preset panel layout is provided:
 6. Click "Open" to load the preset layout
 
 For always-win mode, import `config/foxglove/demo_rps_always_win.json` instead.
+
+For the R365 always-win launch, import `config/foxglove/demo_rps_always_win_r365.json` instead. It uses `/hand_camera/compressed_video` for the camera panel.
 
 The preset layout provides:
 - Camera view with hand landmark overlays
