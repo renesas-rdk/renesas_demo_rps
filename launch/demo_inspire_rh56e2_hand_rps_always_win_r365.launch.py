@@ -443,7 +443,7 @@ def generate_launch_description():
             ),
             DeclareLaunchArgument(
                 "target_bitrate",
-                default_value="1500000",
+                default_value="2000000",
                 description="Target bitrate in bits/s for hardware encode.",
             ),
             OpaqueFunction(function=launch_setup),
