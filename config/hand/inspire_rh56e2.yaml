@@ -3,12 +3,12 @@ hand_config:
     - name: thumb_proximal_yaw_joint
       finger: thumb
       role: yaw
-      limit_max: 1.658
+      limit_max: 1.0
       default_position: 0.0
     - name: thumb_proximal_pitch_joint
       finger: thumb
       role: pitch
-      limit_max: 0.62
+      limit_max: 0.49
       default_position: 0.0
     - name: index_proximal_joint
       finger: index
