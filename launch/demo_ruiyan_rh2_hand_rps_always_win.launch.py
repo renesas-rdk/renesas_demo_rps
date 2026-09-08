@@ -52,9 +52,9 @@ def launch_setup(context, *args, **kwargs):
     foxglove_keypoint_pkg_dir = get_package_share_directory(
         "foxglove_keypoint_publisher"
     )
-    rzv_demo_rps_dir = get_package_share_directory("rzv_demo_rps")
+    renesas_demo_rps_dir = get_package_share_directory("renesas_demo_rps")
 
-    hand_config_path = os.path.join(rzv_demo_rps_dir, "config/hand/ruiyan_rh2.yaml")
+    hand_config_path = os.path.join(renesas_demo_rps_dir, "config/hand/ruiyan_rh2.yaml")
 
     nodes = []
 
@@ -96,7 +96,6 @@ def launch_setup(context, *args, **kwargs):
     object_detection_node = Node(
         package="rzv_object_detection",
         executable=detector_cfg["executable"],
-        executable="yolov8_object_detection",
         name="object_detection",
         parameters=[
             {
@@ -133,7 +132,7 @@ def launch_setup(context, *args, **kwargs):
     nodes.append(foxglove_hand_bbox_publisher_node)
 
     rps_controller_node = Node(
-        package="rzv_demo_rps",
+        package="renesas_demo_rps",
         executable="rps_controller",
         name="rps_controller",
         output="screen",

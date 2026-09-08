@@ -1,4 +1,4 @@
-# fluentbit_ros_bridge - telemetry contract for rzv_demo_rps
+# fluentbit_ros_bridge - telemetry contract for renesas_demo_rps
 #
 # Tracks the RPS hand-detection stage from rzv_object_detection.
 #
@@ -27,5 +27,5 @@ sinks:
           inference_time_per_frame:   values[1].value
           postprocess_time_per_frame: values[2].value
         constants:
-          source: rzv_demo_rps
+          source: renesas_demo_rps
           stage:  rps_hand_detection

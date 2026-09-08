@@ -1,6 +1,10 @@
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Changelog for package rzv_demo_rps
+Changelog for package renesas_demo_rps
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+1.2.0 (2026-09-10)
+------------------
+* Added support for the R-Car V4H platform
 
 1.1.0 (2026-05-31)
 ------------------

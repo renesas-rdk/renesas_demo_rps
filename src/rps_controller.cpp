@@ -1,8 +1,20 @@
 // ********************************************************************************************************************
-// Copyright (C) 2026 Renesas Electronics Corporation and/or its licensors.
-// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright [2026] Renesas Electronics Corporation and/or its licensors. All Rights Reserved.
+//
+// The contents of this file (the "contents") are proprietary and confidential to Renesas Electronics Corporation
+// and/or its licensors ("Renesas") and subject to statutory and contractual protections.
+//
+// Unless otherwise expressly agreed in writing between Renesas and you: 1) you may not use, copy, modify, distribute,
+// display, or perform the contents; 2) you may not use any name or mark of Renesas for advertising or publicity
+// purposes or in connection with your use of the contents; 3) RENESAS MAKES NO WARRANTY OR REPRESENTATIONS ABOUT THE
+// SUITABILITY OF THE CONTENTS FOR ANY PURPOSE; THE CONTENTS ARE PROVIDED "AS IS" WITHOUT ANY EXPRESS OR IMPLIED
+// WARRANTY, INCLUDING THE IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND
+// NON-INFRINGEMENT; AND 4) RENESAS SHALL NOT BE LIABLE FOR ANY DIRECT, INDIRECT, SPECIAL, OR CONSEQUENTIAL DAMAGES,
+// INCLUDING DAMAGES RESULTING FROM LOSS OF USE, DATA, OR PROJECTS, WHETHER IN AN ACTION OF CONTRACT OR TORT, ARISING
+// OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THE CONTENTS. Third-party contents included in this file may
+// be subject to different terms.
 // ********************************************************************************************************************
-#include "rzv_demo_rps/rps_controller.hpp"
+#include "renesas_demo_rps/rps_controller.hpp"
 
 #include <ament_index_cpp/get_package_share_directory.hpp>
 #include <boost/algorithm/string.hpp>
@@ -12,14 +24,16 @@
 #include <thread>
 
 using std::placeholders::_1;
-namespace rzv_demo_rps
+namespace renesas_demo_rps
 {
 RPSGameController::RPSGameController()
 : Node("rps_game_controller"),
   pose_detected_(false),
   always_win_mode_(false),
   state_(GameState::READY),
-  check_count_(0),
+  pose_wait_count_(0),
+  result_delay_count_(0),
+  ready_cooldown_count_(0),
   goal_active_(false),
   game_started_(false),
   current_gesture_idx_(0)
@@ -33,7 +47,7 @@ RPSGameController::RPSGameController()
 
   client_ptr_ = rclcpp_action::create_client<ExecuteGesture>(this, "execute_gesture");
 
-  game_info_pub_ = this->create_publisher<rzv_demo_rps::msg::GameStatus>("game_status", 10);
+  game_info_pub_ = this->create_publisher<renesas_demo_rps::msg::GameStatus>("game_status", 10);
 
   // Publish initial status
   publish_status(always_win_mode_ ? "ALWAYS_WIN" : "Ready", "-", "-", "-");
@@ -45,7 +59,7 @@ void RPSGameController::publish_status(
   const std::string & computer_detect, const std::string & result)
 {
   RCLCPP_INFO(this->get_logger(), "Publish status");
-  auto msg = rzv_demo_rps::msg::GameStatus();
+  auto msg = renesas_demo_rps::msg::GameStatus();
   msg.game_status = game_status;
   msg.user_detect = user_detect;
   msg.computer_detect = computer_detect;
@@ -67,34 +81,24 @@ void RPSGameController::trigger_game_start(const std_msgs::msg::String::SharedPt
     return;
   }
 
-  if (always_win_mode_) {
-    handle_always_win_pose(data);
-    return;
-  }
-
   RCLCPP_INFO(this->get_logger(), "Detected valid pose: %s", data.c_str());
 
-  // Store the user choice
+  // Always update the latest pose and capture time (used by WAIT state)
   latest.data = data;
   start_capture_ = std::chrono::high_resolution_clock::now();
 
-  // Check if the game has started
-  if (!game_started_) {
-    // Use "scissor" gesture to signal the start of the game
-    // scissor for signal startgame
-    if (data == "scissor") {
-      // Start timer to drive state machine transitions during gameplay
-      gameplay_timer_ = this->create_wall_timer(
-        std::chrono::milliseconds(100),
-        std::bind(&RPSGameController::process_gameplay_state, this));
+  // Both normal and always-win modes: "scissor" triggers the countdown
+  if (!game_started_ && data == "scissor") {
+    // Start timer to drive state machine transitions during gameplay
+    gameplay_timer_ = this->create_wall_timer(
+      std::chrono::milliseconds(100),
+      std::bind(&RPSGameController::process_gameplay_state, this));
 
-      // Switch state machine to START
-      RCLCPP_INFO(this->get_logger(), "Game started");
-      set_state(GameState::START);
-      publish_status("PLAYING", "-", "-", "-");
-      game_started_ = true;
-      gestures_.clear();
-    }
+    RCLCPP_INFO(this->get_logger(), "Game started");
+    set_state(GameState::START);
+    publish_status("PLAYING", "-", "-", "-");
+    game_started_ = true;
+    gestures_.clear();
   }
 }
 
@@ -115,37 +119,6 @@ std::string RPSGameController::get_winning_rps_choice(const std::string & user) 
     return "rock";
   }
   return "";
-}
-
-void RPSGameController::handle_always_win_pose(const std::string & user_pose)
-{
-  const std::string robot_choice = get_winning_rps_choice(user_pose);
-  if (robot_choice.empty()) {
-    return;
-  }
-
-  if (goal_active_) {
-    RCLCPP_DEBUG_THROTTLE(
-      this->get_logger(), *this->get_clock(), 500,
-      "Skipping always-win update while a gesture is still executing");
-    return;
-  }
-
-  if (robot_choice == last_always_win_robot_choice_) {
-    return;
-  }
-
-  user_choice_.data = user_pose;
-  computer_choice_ = robot_choice;
-  result_game_ = "victory";
-
-  RCLCPP_INFO(
-    this->get_logger(), "Always-win response: user=%s robot=%s", user_choice_.data.c_str(),
-    computer_choice_.c_str());
-
-  publish_status("ALWAYS_WIN", user_choice_.data, computer_choice_, result_game_);
-  send_goal(computer_choice_);
-  last_always_win_robot_choice_ = computer_choice_;
 }
 
 // State:: START
@@ -185,7 +158,7 @@ void RPSGameController::handle_start_state()
     set_state(GameState::PLAYING);
 
     // 20 × 100 ms = 2000 ms (2 seconds)
-    check_count_ = 20;
+    pose_wait_count_ = 20;
 
     // Reset flags
     pose_detected_ = false;
@@ -195,17 +168,25 @@ void RPSGameController::handle_start_state()
 }
 
 // State:: PLAYING
-//    Get a random choice for the opponent and determine game result
+//    Normal mode:      pick a random computer choice and send the gesture.
+//    Always-win mode:  computer choice is unknown until the user reveals their
+//                      pose in WAIT; skip sending a gesture here.
 void RPSGameController::handle_playing_state()
 {
   // Wait for the goal to finish
   if (goal_active_) return;
 
-  // Get random choice for computer
+  // Always-win mode
+  if (always_win_mode_) {
+    // Defer the winning response until the user's pose is captured in WAIT.
+    RCLCPP_INFO(this->get_logger(), "Always-win: waiting for user pose to compute response");
+    set_state(GameState::WAIT);
+    return;
+  }
+
+  // Normal mode: pick a random computer choice and send the gesture
   computer_choice_ = get_random_rps_choice();
   RCLCPP_INFO(this->get_logger(), "Computer choice: %s", computer_choice_.c_str());
-
-  //send goal to action
   send_goal(computer_choice_);
 
   // Transition to WAIT state
@@ -221,12 +202,12 @@ void RPSGameController::handle_wait_state()
   RCLCPP_DEBUG(this->get_logger(), "Waiting for user pose (2s)...");
 
   // Decrement countdown timer (100 ms per step)
-  if (check_count_ > 0) {
-    --check_count_;
+  if (pose_wait_count_ > 0) {
+    --pose_wait_count_;
   }
 
   // Timeout check
-  if (check_count_ == 0 && !pose_detected_) {
+  if (pose_wait_count_ == 0 && !pose_detected_) {
     RCLCPP_WARN(this->get_logger(), "Timeout waiting for valid hand pose.");
     user_choice_.data = "unknown";
     result_game_ = "unknown";
@@ -247,15 +228,22 @@ void RPSGameController::handle_wait_state()
     std::chrono::duration_cast<std::chrono::milliseconds>(end_capture_ - start_capture_).count();
 
   if (elapsed_ms <= 200) {
-    RCLCPP_INFO(this->get_logger(), "User choice detected within 500ms");
+    RCLCPP_INFO(this->get_logger(), "User choice detected: %s", latest.data.c_str());
     user_choice_.data = latest.data;
     pose_detected_ = true;
 
-    // Determine winner
-    result_game_ = determine_winner(user_choice_.data, computer_choice_);
+    if (always_win_mode_) {
+      // Now that the user's pose is known, compute and send the winning response
+      computer_choice_ = get_winning_rps_choice(user_choice_.data);
+      result_game_ = "victory";
+      send_goal(computer_choice_);
+      publish_status("ALWAYS_WIN", user_choice_.data, computer_choice_, result_game_);
+    } else {
+      result_game_ = determine_winner(user_choice_.data, computer_choice_);
+      publish_status("PLAYING", user_choice_.data, computer_choice_, result_game_);
+    }
     RCLCPP_INFO(this->get_logger(), "Game result: %s", result_game_.c_str());
     set_state(GameState::RESULT);
-    publish_status("PLAYING", user_choice_.data, computer_choice_, result_game_);
   }
 }
 
@@ -265,6 +253,8 @@ void RPSGameController::handle_result_state()
 {
   if (result_game_ == "unknown") {
     RCLCPP_DEBUG(this->get_logger(), "No valid pose detected. Round skipped.");
+    // 30 × 100 ms = 3000 ms (3 seconds)
+    ready_cooldown_count_ = 30;
     set_state(GameState::READY);
     return;
   }
@@ -276,10 +266,18 @@ void RPSGameController::handle_result_state()
     RCLCPP_DEBUG(this->get_logger(), "You wins! ");
   }
   if (!goal_active_) {
-    rclcpp::sleep_for(std::chrono::seconds(1));
-
+    // Non-blocking 1-second delay: 10 × 100 ms
+    if (result_delay_count_ == 0) {
+      result_delay_count_ = 10;
+      return;
+    }
+    --result_delay_count_;
+    if (result_delay_count_ > 0) {
+      return;
+    }
     send_goal(result_game_);
-    // Transition to READY state
+    // 30 × 100 ms = 3000 ms (3 seconds)
+    ready_cooldown_count_ = 30;
     set_state(GameState::READY);
   }
 }
@@ -291,7 +289,7 @@ std::string RPSGameController::get_random_rps_choice()
 
   static std::random_device rd;
   static std::mt19937 gen(rd());
-  std::uniform_int_distribution<> dist(0, choices.size() - 1);
+  std::uniform_int_distribution<> dist(0, static_cast<int>(choices.size()) - 1);
 
   return choices[dist(gen)];
 }
@@ -332,11 +330,23 @@ void RPSGameController::process_gameplay_state()
       handle_result_state();
       break;
     case GameState::READY:
-      gameplay_timer_->cancel();  // Stop timer safely
+      if (ready_cooldown_count_ > 0) {
+        --ready_cooldown_count_;
+
+        if (ready_cooldown_count_ > 0) {
+          return;
+        }
+      }
+
+      if (gameplay_timer_) {
+        gameplay_timer_->cancel();
+      }
+
+      publish_status(always_win_mode_ ? "ALWAYS_WIN" : "READY", "-", "-", "-");
+
+      // Allow new game only after 3-second countdown is complete.
       game_started_ = false;
 
-      rclcpp::sleep_for(std::chrono::seconds(3));  // wait for a while before resetting the game
-      publish_status("READY", "-", "-", "-");
       RCLCPP_INFO(this->get_logger(), "Game reset after 3 seconds");
       break;
     default:
@@ -413,12 +423,12 @@ void RPSGameController::result_callback(const GoalHandleExecuteGesture::WrappedR
       break;
   }
 }
-};  // namespace rzv_demo_rps
+};  // namespace renesas_demo_rps
 
 int main(int argc, char ** argv)
 {
   rclcpp::init(argc, argv);
-  rclcpp::spin(std::make_shared<rzv_demo_rps::RPSGameController>());
+  rclcpp::spin(std::make_shared<renesas_demo_rps::RPSGameController>());
   rclcpp::shutdown();
   return 0;
 }
