@@ -62,6 +62,12 @@
           "rawValue": "ALWAYS_WIN",
           "color": "#59f1ff",
           "label": "ALWAYS WIN"
+        },
+        {
+          "operator": "=",
+          "rawValue": "PLAYING",
+          "color": "#59f1ff",
+          "label": "Playing..."
         }
       ]
     },

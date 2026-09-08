@@ -50,10 +50,10 @@ def launch_setup(context, *args, **kwargs):
     foxglove_keypoint_pkg_dir = get_package_share_directory(
         "foxglove_keypoint_publisher"
     )
-    rzv_demo_rps_dir = get_package_share_directory("rzv_demo_rps")
+    renesas_demo_rps_dir = get_package_share_directory("renesas_demo_rps")
 
     # Shared hand config path used by both interpreter nodes
-    hand_config_path = os.path.join(rzv_demo_rps_dir, "config/hand/ruiyan_rh2.yaml")
+    hand_config_path = os.path.join(renesas_demo_rps_dir, "config/hand/ruiyan_rh2.yaml")
 
     # Accumulate all nodes/nodes to return
     nodes = []
@@ -151,7 +151,7 @@ def launch_setup(context, *args, **kwargs):
     # SUBSCRIBES TO: /object_detection/rps_hand_detect
     # ACTION CLIENT: /execute_gesture/goal
     rps_controller_node = Node(
-        package="rzv_demo_rps",
+        package="renesas_demo_rps",
         executable="rps_controller",
         name="rps_controller",
         output="screen",

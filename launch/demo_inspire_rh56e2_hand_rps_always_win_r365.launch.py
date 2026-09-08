@@ -191,8 +191,8 @@ def launch_setup(context, *args, **kwargs):
     gst_pipeline = _build_shared_whip_foxglove_pipeline(whip_endpoint, target_bitrate)
 
     foxglove_keypoint_pkg_dir = get_package_share_directory("foxglove_keypoint_publisher")
-    rzv_demo_rps_dir = get_package_share_directory("rzv_demo_rps")
-    hand_config_path = os.path.join(rzv_demo_rps_dir, "config/hand/inspire_rh56e2.yaml")
+    renesas_demo_rps_dir = get_package_share_directory("renesas_demo_rps")
+    hand_config_path = os.path.join(renesas_demo_rps_dir, "config/hand/inspire_rh56e2.yaml")
 
     nodes = [
         SetEnvironmentVariable("FASTDDS_BUILTIN_TRANSPORTS", "UDPv4"),
@@ -280,7 +280,7 @@ def launch_setup(context, *args, **kwargs):
 
     nodes.append(
         Node(
-            package="rzv_demo_rps",
+            package="renesas_demo_rps",
             executable="rps_controller",
             name="rps_controller",
             output="screen",

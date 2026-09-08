@@ -20,7 +20,7 @@
 
 // Include the generated action
 #include "arm_hand_control/action/execute_gesture.hpp"
-#include "rzv_demo_rps/msg/game_status.hpp"
+#include "renesas_demo_rps/msg/game_status.hpp"
 
 enum class GameState
 {
@@ -31,7 +31,7 @@ enum class GameState
   RESULT,
 };
 
-namespace rzv_demo_rps
+namespace renesas_demo_rps
 {
 
 class RPSGameController : public rclcpp::Node
@@ -56,7 +56,7 @@ private:
   rclcpp_action::Client<ExecuteGesture>::SharedPtr client_ptr_;
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr hand_pose_trigger_sub_;
   rclcpp::Publisher<std_msgs::msg::String>::SharedPtr user_hand_pose_pub_;
-  rclcpp::Publisher<rzv_demo_rps::msg::GameStatus>::SharedPtr game_info_pub_;
+  rclcpp::Publisher<renesas_demo_rps::msg::GameStatus>::SharedPtr game_info_pub_;
 
   // Timers
   rclcpp::TimerBase::SharedPtr gameplay_timer_;  // control state machine game
@@ -72,7 +72,6 @@ private:
   void handle_result_state();
 
   bool is_valid_rps_pose(const std::string & pose) const;
-  void handle_always_win_pose(const std::string & user_pose);
   std::string get_winning_rps_choice(const std::string & user) const;
   std::string determine_winner(std::string user, std::string computer);
   std::string get_random_rps_choice();
@@ -90,7 +89,9 @@ private:
     const std::string & game_status, const std::string & user_detect,
     const std::string & computer_detect, const std::string & result);
   GameState state_;
-  size_t check_count_;
+  size_t pose_wait_count_;      // WAIT state: user-pose timeout
+  size_t result_delay_count_;   // RESULT state: delay before result gesture
+  size_t ready_cooldown_count_; // READY state: cooldown before game reset
   bool goal_active_;
   bool game_started_;
   std::vector<std::string> gestures_;
@@ -99,4 +100,4 @@ private:
   std::chrono::time_point<std::chrono::high_resolution_clock> end_capture_;
 };
 
-}  // namespace rzv_demo_rps
+}  // namespace renesas_demo_rps
