@@ -59,7 +59,7 @@ def launch_setup(context, *args, **kwargs):
     nodes = []
 
     # Set TVM_NUM_THREADS environment variable for hand landmark estimation performance
-    set_tvm_threads = SetEnvironmentVariable("TVM_NUM_THREADS", "2")
+    set_tvm_threads = SetEnvironmentVariable("TVM_NUM_THREADS", "1")
     nodes.append(set_tvm_threads)
 
     # 1. Robot bringup launch file

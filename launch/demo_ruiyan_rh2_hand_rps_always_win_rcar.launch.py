@@ -58,7 +58,7 @@ def launch_setup(context, *args, **kwargs):
 
     nodes = []
 
-    nodes.append(SetEnvironmentVariable("TVM_NUM_THREADS", "2"))
+    nodes.append(SetEnvironmentVariable("TVM_NUM_THREADS", "1"))
 
     ruiyan_rh2_hand_bringup_pkg = get_package_share_directory("ruiyan_rh2_hand_bringup")
 

@@ -54,7 +54,7 @@ def launch_setup(context, *args, **kwargs):
 
     nodes = []
 
-    set_tvm_threads = SetEnvironmentVariable("TVM_NUM_THREADS", "2")
+    set_tvm_threads = SetEnvironmentVariable("TVM_NUM_THREADS", "1")
     nodes.append(set_tvm_threads)
 
     inspire_rh56e2_hand_bringup_pkg = get_package_share_directory(
