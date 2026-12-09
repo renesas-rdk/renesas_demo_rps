@@ -11,7 +11,6 @@ from launch.actions import (
     DeclareLaunchArgument,
     IncludeLaunchDescription,
     OpaqueFunction,
-    SetEnvironmentVariable,
 )
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
@@ -63,8 +62,6 @@ def launch_setup(context, *args, **kwargs):
     )
 
     nodes = []
-
-    nodes.append(SetEnvironmentVariable("TVM_NUM_THREADS", "2"))
 
     inspire_rh56e2_hand_bringup_pkg = get_package_share_directory(
         "inspire_rh56e2_hand_bringup"

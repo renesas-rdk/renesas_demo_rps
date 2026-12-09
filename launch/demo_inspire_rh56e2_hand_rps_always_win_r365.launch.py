@@ -196,7 +196,6 @@ def launch_setup(context, *args, **kwargs):
 
     nodes = [
         SetEnvironmentVariable("FASTDDS_BUILTIN_TRANSPORTS", "UDPv4"),
-        SetEnvironmentVariable("TVM_NUM_THREADS", "2"),
     ]
 
     inspire_rh56e2_hand_bringup_pkg = get_package_share_directory(

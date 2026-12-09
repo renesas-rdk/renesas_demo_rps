@@ -11,7 +11,6 @@ from launch.actions import (
     DeclareLaunchArgument,
     IncludeLaunchDescription,
     OpaqueFunction,
-    SetEnvironmentVariable,
 )
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
@@ -57,8 +56,6 @@ def launch_setup(context, *args, **kwargs):
     hand_config_path = os.path.join(renesas_demo_rps_dir, "config/hand/ruiyan_rh2.yaml")
 
     nodes = []
-
-    nodes.append(SetEnvironmentVariable("TVM_NUM_THREADS", "2"))
 
     ruiyan_rh2_hand_bringup_pkg = get_package_share_directory("ruiyan_rh2_hand_bringup")
 
